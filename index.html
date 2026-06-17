@@ -1,0 +1,1310 @@
+<!doctype html>
+<html lang="fr" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>La Numération - 2e Cycle</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- Configuration Babel corrigée -->
+  <script>
+    Babel.registerPreset('react-classic', {
+      presets: [
+        [Babel.availablePresets['react'], { runtime: 'classic' }]
+      ]
+    });
+  </script>
+
+  <script src="/_sdk/element_sdk.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+        :root {
+            --bg-color: #fef3c7;
+            --surface-color: #ffffff;
+            --text-color: #1e293b;
+            --primary-color: #8b5cf6;
+            --secondary-color: #06b6d4;
+            --font-family: 'Fredoka', 'Nunito', sans-serif;
+            --font-size: 18;
+        }
+        html, body, #root {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: var(--font-family), sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+        }
+        .app-wrapper {
+            height: 100%;
+            width: 100%;
+            overflow-y: auto;
+            background: var(--bg-color);
+        }
+        .tab-btn {
+            transition: all 0.3s ease;
+        }
+        .tab-btn:hover {
+            transform: translateY(-2px);
+        }
+        .tab-btn.active {
+            transform: scale(1.05);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        .bounce-in {
+            animation: bounceIn 0.5s ease;
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .shake {
+            animation: shake 0.5s ease;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .pulse-success {
+            animation: pulseSuccess 0.6s ease;
+        }
+        @keyframes pulseSuccess {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .number-block {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .number-block:hover {
+            transform: scale(1.1);
+        }
+        .draggable {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+        }
+        .draggable:active {
+            cursor: grabbing;
+        }
+        .drop-zone {
+            transition: all 0.3s ease;
+        }
+        .drop-zone.drag-over {
+            background: #ddd6fe;
+            border-color: #8b5cf6;
+            transform: scale(1.02);
+        }
+        .confetti {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        .star {
+            animation: starFloat 1s ease forwards;
+        }
+        @keyframes starFloat {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-100px) rotate(360deg); opacity: 0; }
+        }
+        .progress-fill {
+            transition: width 0.5s ease;
+        }
+        .btn-touch {
+            min-height: 56px;
+            min-width: 56px;
+        }
+    </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="/_sdk/telemetry_sdk.js"></script>
+</head>
+<body>
+  <div id="root" class="h-full w-full"></div>
+  <script type="text/babel" data-presets="react-classic">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        // Configuration par défaut
+        const defaultConfig = {
+            main_title: "La Numération",
+            subtitle: "Nombres de 0 à 100 000",
+            encouragement_correct: "Bravo! Excellent travail! 🌟",
+            encouragement_incorrect: "Oups! Essaie encore! 💪",
+            bg_color: "#fef3c7",
+            surface_color: "#ffffff",
+            text_color: "#1e293b",
+            primary_color: "#8b5cf6",
+            secondary_color: "#06b6d4",
+            font_family: "Fredoka",
+            font_size: 18
+        };
+
+        let config = { ...defaultConfig };
+
+        // Initialisation du SDK
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange: async (newConfig) => {
+                    config = { ...config, ...newConfig };
+                    applyStyles();
+                    if (window.rerenderApp) window.rerenderApp();
+                },
+                mapToCapabilities: (cfg) => ({
+                    recolorables: [
+                        {
+                            get: () => cfg.bg_color || defaultConfig.bg_color,
+                            set: (v) => { cfg.bg_color = v; window.elementSdk.setConfig({ bg_color: v }); }
+                        },
+                        {
+                            get: () => cfg.surface_color || defaultConfig.surface_color,
+                            set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+                        },
+                        {
+                            get: () => cfg.text_color || defaultConfig.text_color,
+                            set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+                        },
+                        {
+                            get: () => cfg.primary_color || defaultConfig.primary_color,
+                            set: (v) => { cfg.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+                        },
+                        {
+                            get: () => cfg.secondary_color || defaultConfig.secondary_color,
+                            set: (v) => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+                        }
+                    ],
+                    borderables: [],
+                    fontEditable: {
+                        get: () => cfg.font_family || defaultConfig.font_family,
+                        set: (v) => { cfg.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+                    },
+                    fontSizeable: {
+                        get: () => cfg.font_size || defaultConfig.font_size,
+                        set: (v) => { cfg.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+                    }
+                }),
+                mapToEditPanelValues: (cfg) => new Map([
+                    ["main_title", cfg.main_title || defaultConfig.main_title],
+                    ["subtitle", cfg.subtitle || defaultConfig.subtitle],
+                    ["encouragement_correct", cfg.encouragement_correct || defaultConfig.encouragement_correct],
+                    ["encouragement_incorrect", cfg.encouragement_incorrect || defaultConfig.encouragement_incorrect]
+                ])
+            });
+        }
+
+        function applyStyles() {
+            const root = document.documentElement;
+            root.style.setProperty('--bg-color', config.bg_color || defaultConfig.bg_color);
+            root.style.setProperty('--surface-color', config.surface_color || defaultConfig.surface_color);
+            root.style.setProperty('--text-color', config.text_color || defaultConfig.text_color);
+            root.style.setProperty('--primary-color', config.primary_color || defaultConfig.primary_color);
+            root.style.setProperty('--secondary-color', config.secondary_color || defaultConfig.secondary_color);
+            root.style.setProperty('--font-family', `'${config.font_family || defaultConfig.font_family}'`);
+            root.style.setProperty('--font-size', config.font_size || defaultConfig.font_size);
+        }
+
+        applyStyles();
+
+        // Utilitaires
+        const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        const formatNumber = (n) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        const numberToWords = (n) => {
+            const units = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
+            const tens = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante', 'soixante', 'quatre-vingt', 'quatre-vingt'];
+            
+            if (n === 0) return 'zéro';
+            if (n < 20) return units[n];
+            if (n < 100) {
+                const t = Math.floor(n / 10);
+                const u = n % 10;
+                if (t === 7 || t === 9) {
+                    return tens[t] + (u === 1 && t === 7 ? '-et-' : '-') + units[10 + u];
+                }
+                if (u === 1 && t !== 8) return tens[t] + '-et-un';
+                if (u === 0) return tens[t] + (t === 8 ? 's' : '');
+                return tens[t] + '-' + units[u];
+            }
+            if (n < 1000) {
+                const h = Math.floor(n / 100);
+                const rest = n % 100;
+                let result = h === 1 ? 'cent' : units[h] + '-cent';
+                if (rest === 0 && h > 1) result += 's';
+                else if (rest > 0) result += (h > 1 ? '-' : '-') + numberToWords(rest);
+                return result.replace('--', '-');
+            }
+            if (n < 100000) {
+                const th = Math.floor(n / 1000);
+                const rest = n % 1000;
+                let result = th === 1 ? 'mille' : numberToWords(th) + '-mille';
+                if (rest > 0) result += '-' + numberToWords(rest);
+                return result;
+            }
+            return formatNumber(n);
+        };
+
+        // Composants
+        const StarConfetti = ({ x, y }) => (
+            <div className="confetti star" style={{ left: x, top: y, fontSize: '2rem' }}>⭐</div>
+        );
+
+        const FeedbackMessage = ({ isCorrect, message, onClose }) => {
+            useEffect(() => {
+                const timer = setTimeout(onClose, 2500);
+                return () => clearTimeout(timer);
+            }, [onClose]);
+
+            return (
+                <div className={`fixed inset-0 flex items-center justify-center z-50 bg-black/30`} onClick={onClose}>
+                    <div 
+                        className={`p-8 rounded-3xl shadow-2xl text-center bounce-in ${isCorrect ? 'bg-green-100' : 'bg-red-100'}`}
+                        style={{ fontFamily: 'var(--font-family)' }}
+                    >
+                        <div className="text-6xl mb-4">{isCorrect ? '🎉' : '🤔'}</div>
+                        <p className={`text-2xl font-bold ${isCorrect ? 'text-green-700' : 'text-red-700'}`}>
+                            {message}
+                        </p>
+                    </div>
+                </div>
+            );
+        };
+
+        const ProgressBar = ({ current, total }) => (
+            <div className="w-full h-4 rounded-full overflow-hidden" style={{ background: 'var(--surface-color)' }}>
+                <div 
+                    className="h-full progress-fill rounded-full"
+                    style={{ 
+                        width: `${(current / total) * 100}%`,
+                        background: `linear-gradient(90deg, var(--primary-color), var(--secondary-color))`
+                    }}
+                />
+            </div>
+        );
+
+        const Base10Block = ({ type, count }) => {
+            const blocks = {
+                'dizaine-mille': { color: '#f472b6', label: 'DM', size: 'w-16 h-16', emoji: '🏰' },
+                'mille': { color: '#a855f7', label: 'M', size: 'w-14 h-14', emoji: '🏠' },
+                'centaine': { color: '#3b82f6', label: 'C', size: 'w-12 h-12', emoji: '📦' },
+                'dizaine': { color: '#22c55e', label: 'D', size: 'w-10 h-10', emoji: '📏' },
+                'unite': { color: '#eab308', label: 'U', size: 'w-8 h-8', emoji: '🔹' }
+            };
+            const b = blocks[type];
+            
+            return (
+                <div className="flex flex-wrap gap-1 justify-center">
+                    {Array(count).fill(0).map((_, i) => (
+                        <div 
+                            key={i}
+                            className={`${b.size} rounded-lg flex items-center justify-center text-white font-bold shadow-lg number-block`}
+                            style={{ backgroundColor: b.color }}
+                        >
+                            <span className="text-lg">{b.emoji}</span>
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        // Activités Découverte
+        const TheorySection = () => {
+            const [step, setStep] = useState(0);
+            const cfg = window.elementSdk?.config || config;
+            
+            const steps = [
+                {
+                    title: "Les positions des chiffres 🔢",
+                    content: (
+                        <div className="space-y-6">
+                            <p className="text-xl">Dans un nombre, chaque chiffre a une <strong>position</strong> qui lui donne sa <strong>valeur</strong>!</p>
+                            <div className="flex justify-center items-end gap-2 flex-wrap">
+                                {['DM', 'M', 'C', 'D', 'U'].map((pos, i) => (
+                                    <div key={pos} className="text-center">
+                                        <div 
+                                            className="w-16 h-16 rounded-xl flex items-center justify-center text-white text-2xl font-bold shadow-lg"
+                                            style={{ background: ['#f472b6', '#a855f7', '#3b82f6', '#22c55e', '#eab308'][i] }}
+                                        >
+                                            {[4, 7, 2, 5, 3][i]}
+                                        </div>
+                                        <p className="mt-2 font-semibold text-sm">{['Dizaines de mille', 'Milliers', 'Centaines', 'Dizaines', 'Unités'][i]}</p>
+                                    </div>
+                                ))}
+                            </div>
+                            <p className="text-2xl font-bold text-center" style={{ color: 'var(--primary-color)' }}>47 253</p>
+                        </div>
+                    )
+                },
+                {
+                    title: "Lire un grand nombre 📖",
+                    content: (
+                        <div className="space-y-6">
+                            <p className="text-xl">Pour lire un grand nombre, on le sépare en <strong>classes</strong>!</p>
+                            <div className="p-6 rounded-2xl text-center" style={{ background: 'var(--surface-color)' }}>
+                                <div className="flex justify-center gap-8 flex-wrap">
+                                    <div className="p-4 rounded-xl" style={{ background: '#ddd6fe' }}>
+                                        <p className="text-4xl font-bold" style={{ color: 'var(--primary-color)' }}>72</p>
+                                        <p className="text-sm font-semibold">mille</p>
+                                    </div>
+                                    <div className="p-4 rounded-xl" style={{ background: '#a5f3fc' }}>
+                                        <p className="text-4xl font-bold" style={{ color: 'var(--secondary-color)' }}>458</p>
+                                        <p className="text-sm font-semibold">unités</p>
+                                    </div>
+                                </div>
+                                <p className="mt-4 text-2xl">= soixante-douze mille quatre cent cinquante-huit</p>
+                            </div>
+                        </div>
+                    )
+                },
+                {
+                    title: "Le matériel base 10 🧱",
+                    content: (
+                        <div className="space-y-6">
+                            <p className="text-xl">On peut représenter les nombres avec du matériel!</p>
+                            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                                {[
+                                    { name: 'Dizaine de mille', value: '10 000', emoji: '🏰', color: '#f472b6' },
+                                    { name: 'Millier', value: '1 000', emoji: '🏠', color: '#a855f7' },
+                                    { name: 'Centaine', value: '100', emoji: '📦', color: '#3b82f6' },
+                                    { name: 'Dizaine', value: '10', emoji: '📏', color: '#22c55e' },
+                                    { name: 'Unité', value: '1', emoji: '🔹', color: '#eab308' }
+                                ].map((item) => (
+                                    <div key={item.name} className="p-4 rounded-xl text-center" style={{ background: 'var(--surface-color)' }}>
+                                        <div className="text-4xl mb-2">{item.emoji}</div>
+                                        <p className="font-bold" style={{ color: item.color }}>{item.name}</p>
+                                        <p className="text-lg">{item.value}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )
+                },
+                {
+                    title: "Comparer des nombres ⚖️",
+                    content: (
+                        <div className="space-y-6">
+                            <p className="text-xl">On compare en regardant le chiffre le plus à <strong>gauche</strong> d'abord! Il y a 3 symboles:</p>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                <div className="p-6 rounded-2xl text-center" style={{ background: '#fecaca' }}>
+                                    <p className="text-6xl font-bold">{'<'}</p>
+                                    <p className="text-lg font-semibold mt-2">Plus petit que</p>
+                                    <p className="text-sm opacity-70">Le côté pointu regarde le petit nombre</p>
+                                </div>
+                                <div className="p-6 rounded-2xl text-center" style={{ background: '#bfdbfe' }}>
+                                    <p className="text-6xl font-bold">{'='}</p>
+                                    <p className="text-lg font-semibold mt-2">Égal à</p>
+                                    <p className="text-sm opacity-70">Les deux nombres sont identiques</p>
+                                </div>
+                                <div className="p-6 rounded-2xl text-center" style={{ background: '#bbf7d0' }}>
+                                    <p className="text-6xl font-bold">{'>'}</p>
+                                    <p className="text-lg font-semibold mt-2">Plus grand que</p>
+                                    <p className="text-sm opacity-70">Le côté large regarde le grand nombre</p>
+                                </div>
+                            </div>
+                            <div className="p-6 rounded-2xl" style={{ background: 'var(--surface-color)' }}>
+                                <p className="text-center text-2xl font-bold mb-4">Exemple:</p>
+                                <div className="flex justify-center items-center gap-6 flex-wrap">
+                                    <div className="text-center p-4 rounded-xl" style={{ background: '#ddd6fe' }}>
+                                        <p className="text-4xl font-bold" style={{ color: 'var(--primary-color)' }}>45 678</p>
+                                    </div>
+                                    <div className="text-5xl font-bold" style={{ color: '#ef4444' }}>{'<'}</div>
+                                    <div className="text-center p-4 rounded-xl" style={{ background: '#a5f3fc' }}>
+                                        <p className="text-4xl font-bold" style={{ color: 'var(--secondary-color)' }}>52 341</p>
+                                    </div>
+                                </div>
+                                <p className="text-center text-lg mt-4">Pourquoi? 4 dizaines de mille {'<'} 5 dizaines de mille</p>
+                            </div>
+                        </div>
+                    )
+                },
+                {
+                    title: "Pairs, Impairs, Premiers et Composés 🔢",
+                    content: (
+                        <div className="space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="p-6 rounded-2xl" style={{ background: '#bbf7d0' }}>
+                                    <p className="text-2xl font-bold text-green-700 mb-2">✓ PAIR</p>
+                                    <p className="text-lg mb-3">Termine par: <strong>0, 2, 4, 6, 8</strong></p>
+                                    <p className="text-3xl mb-2">🎁 24 • 156 • 2480</p>
+                                    <p className="text-sm opacity-70">Se divise en 2 groupes égaux</p>
+                                </div>
+                                <div className="p-6 rounded-2xl" style={{ background: '#fecaca' }}>
+                                    <p className="text-2xl font-bold text-red-700 mb-2">✗ IMPAIR</p>
+                                    <p className="text-lg mb-3">Termine par: <strong>1, 3, 5, 7, 9</strong></p>
+                                    <p className="text-3xl mb-2">🎭 37 • 251 • 1893</p>
+                                    <p className="text-sm opacity-70">Il en reste toujours 1!</p>
+                                </div>
+                            </div>
+                            <div className="border-t-2 border-gray-300 pt-6"></div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="p-6 rounded-2xl" style={{ background: '#ddd6fe' }}>
+                                    <p className="text-2xl font-bold mb-2" style={{ color: 'var(--primary-color)' }}>⭐ PREMIER</p>
+                                    <p className="text-lg mb-3">Divisible seulement par <strong>1 et lui-même</strong></p>
+                                    <p className="text-3xl mb-2">2 • 3 • 5 • 7 • 11 • 13</p>
+                                    <p className="text-sm opacity-70">Très spéciaux! Le 2 est le seul pair!</p>
+                                </div>
+                                <div className="p-6 rounded-2xl" style={{ background: '#a5f3fc' }}>
+                                    <p className="text-2xl font-bold mb-2" style={{ color: 'var(--secondary-color)' }}>🔨 COMPOSÉ</p>
+                                    <p className="text-lg mb-3">Divisible par d'autres nombres aussi</p>
+                                    <p className="text-3xl mb-2">4 • 6 • 8 • 9 • 10 • 12</p>
+                                    <p className="text-sm opacity-70">On peut le « composer » de plusieurs parties!</p>
+                                </div>
+                            </div>
+                        </div>
+                    )
+                },
+                {
+                    title: "Nombres pairs et impairs 🎯",
+                    content: (
+                        <div className="space-y-6">
+                            <p className="text-xl">Un nombre est <strong>pair</strong> s'il termine par 0, 2, 4, 6 ou 8!</p>
+                            <div className="grid grid-cols-2 gap-6">
+                                <div className="p-6 rounded-xl text-center" style={{ background: '#bbf7d0' }}>
+                                    <p className="text-2xl font-bold text-green-700">Pairs ✓</p>
+                                    <div className="flex flex-wrap justify-center gap-2 mt-4">
+                                        {[24, 156, 2480, 73542].map(n => (
+                                            <span key={n} className="px-4 py-2 bg-white rounded-full font-bold text-green-700">{formatNumber(n)}</span>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="p-6 rounded-xl text-center" style={{ background: '#fecaca' }}>
+                                    <p className="text-2xl font-bold text-red-700">Impairs ✗</p>
+                                    <div className="flex flex-wrap justify-center gap-2 mt-4">
+                                        {[37, 251, 1893, 45671].map(n => (
+                                            <span key={n} className="px-4 py-2 bg-white rounded-full font-bold text-red-700">{formatNumber(n)}</span>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )
+                }
+            ];
+
+            return (
+                <div className="space-y-6">
+                    <div className="p-8 rounded-3xl shadow-xl" style={{ background: 'var(--surface-color)' }}>
+                        <h3 className="text-3xl font-bold mb-6 text-center" style={{ color: 'var(--primary-color)' }}>
+                            {steps[step].title}
+                        </h3>
+                        <div className="min-h-[300px]">
+                            {steps[step].content}
+                        </div>
+                    </div>
+                    <div className="flex justify-center gap-4">
+                        <button 
+                            onClick={() => setStep(s => Math.max(0, s - 1))}
+                            disabled={step === 0}
+                            className="btn-touch px-8 py-4 rounded-2xl font-bold text-xl disabled:opacity-50 transition-all"
+                            style={{ background: 'var(--surface-color)', color: 'var(--text-color)' }}
+                        >
+                            ← Précédent
+                        </button>
+                        <div className="flex items-center gap-2">
+                            {steps.map((_, i) => (
+                                <div 
+                                    key={i}
+                                    className={`w-4 h-4 rounded-full transition-all ${i === step ? 'scale-125' : ''}`}
+                                    style={{ background: i === step ? 'var(--primary-color)' : '#d1d5db' }}
+                                />
+                            ))}
+                        </div>
+                        <button 
+                            onClick={() => setStep(s => Math.min(steps.length - 1, s + 1))}
+                            disabled={step === steps.length - 1}
+                            className="btn-touch px-8 py-4 rounded-2xl font-bold text-xl disabled:opacity-50 transition-all text-white"
+                            style={{ background: 'var(--primary-color)' }}
+                        >
+                            Suivant →
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const DragDropActivity = () => {
+            const cfg = window.elementSdk?.config || config;
+            const [targetNumber, setTargetNumber] = useState(0);
+            const [placed, setPlaced] = useState({ dm: 0, m: 0, c: 0, d: 0, u: 0 });
+            const [feedback, setFeedback] = useState(null);
+            const [showHint, setShowHint] = useState(false);
+
+            const generateNumber = useCallback(() => {
+                const num = randomInt(1000, 50000);
+                setTargetNumber(num);
+                setPlaced({ dm: 0, m: 0, c: 0, d: 0, u: 0 });
+                setShowHint(false);
+            }, []);
+
+            useEffect(() => { generateNumber(); }, [generateNumber]);
+
+            const currentValue = placed.dm * 10000 + placed.m * 1000 + placed.c * 100 + placed.d * 10 + placed.u;
+
+            const addBlock = (type) => {
+                const maxValues = { dm: 9, m: 9, c: 9, d: 9, u: 9 };
+                if (placed[type] < maxValues[type]) {
+                    setPlaced(p => ({ ...p, [type]: p[type] + 1 }));
+                }
+            };
+
+            const removeBlock = (type) => {
+                if (placed[type] > 0) {
+                    setPlaced(p => ({ ...p, [type]: p[type] - 1 }));
+                }
+            };
+
+            const checkAnswer = () => {
+                if (currentValue === targetNumber) {
+                    setFeedback({ correct: true, message: cfg.encouragement_correct || defaultConfig.encouragement_correct });
+                    setTimeout(generateNumber, 2000);
+                } else {
+                    setFeedback({ correct: false, message: cfg.encouragement_incorrect || defaultConfig.encouragement_incorrect });
+                }
+            };
+
+            const blocks = [
+                { key: 'dm', name: 'Dizaines de mille', emoji: '🏰', color: '#f472b6', value: 10000 },
+                { key: 'm', name: 'Milliers', emoji: '🏠', color: '#a855f7', value: 1000 },
+                { key: 'c', name: 'Centaines', emoji: '📦', color: '#3b82f6', value: 100 },
+                { key: 'd', name: 'Dizaines', emoji: '📏', color: '#22c55e', value: 10 },
+                { key: 'u', name: 'Unités', emoji: '🔹', color: '#eab308', value: 1 }
+            ];
+
+            const decomposed = {
+                dm: Math.floor(targetNumber / 10000),
+                m: Math.floor((targetNumber % 10000) / 1000),
+                c: Math.floor((targetNumber % 1000) / 100),
+                d: Math.floor((targetNumber % 100) / 10),
+                u: targetNumber % 10
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="p-6 rounded-3xl shadow-xl text-center" style={{ background: 'var(--surface-color)' }}>
+                        <p className="text-xl mb-2">Représente ce nombre avec le matériel base 10:</p>
+                        <p className="text-5xl font-bold" style={{ color: 'var(--primary-color)' }}>{formatNumber(targetNumber)}</p>
+                        <p className="text-lg mt-2 opacity-70">{numberToWords(targetNumber)}</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                        {blocks.map(b => (
+                            <div 
+                                key={b.key}
+                                className="p-4 rounded-2xl shadow-lg text-center"
+                                style={{ background: 'var(--surface-color)' }}
+                            >
+                                <div className="text-3xl mb-2">{b.emoji}</div>
+                                <p className="font-bold text-sm" style={{ color: b.color }}>{b.name}</p>
+                                <div className="flex items-center justify-center gap-2 mt-3">
+                                    <button 
+                                        onClick={() => removeBlock(b.key)}
+                                        className="w-12 h-12 rounded-full text-2xl font-bold text-white shadow-lg btn-touch"
+                                        style={{ background: '#ef4444' }}
+                                    >
+                                        -
+                                    </button>
+                                    <span className="text-3xl font-bold w-12" style={{ color: b.color }}>{placed[b.key]}</span>
+                                    <button 
+                                        onClick={() => addBlock(b.key)}
+                                        className="w-12 h-12 rounded-full text-2xl font-bold text-white shadow-lg btn-touch"
+                                        style={{ background: '#22c55e' }}
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="p-6 rounded-2xl text-center" style={{ background: 'var(--surface-color)' }}>
+                        <p className="text-xl">Ta représentation = <span className="text-3xl font-bold" style={{ color: currentValue === targetNumber ? '#22c55e' : 'var(--secondary-color)' }}>{formatNumber(currentValue)}</span></p>
+                    </div>
+
+                    <div className="flex justify-center gap-4 flex-wrap">
+                        <button 
+                            onClick={() => setShowHint(!showHint)}
+                            className="btn-touch px-6 py-4 rounded-2xl font-bold text-lg"
+                            style={{ background: 'var(--surface-color)', color: 'var(--text-color)' }}
+                        >
+                            💡 Indice
+                        </button>
+                        <button 
+                            onClick={checkAnswer}
+                            className="btn-touch px-8 py-4 rounded-2xl font-bold text-xl text-white shadow-lg"
+                            style={{ background: 'var(--primary-color)' }}
+                        >
+                            ✓ Vérifier
+                        </button>
+                        <button 
+                            onClick={generateNumber}
+                            className="btn-touch px-6 py-4 rounded-2xl font-bold text-lg text-white"
+                            style={{ background: 'var(--secondary-color)' }}
+                        >
+                            🔄 Nouveau nombre
+                        </button>
+                    </div>
+
+                    {showHint && (
+                        <div className="p-4 rounded-xl text-center" style={{ background: '#fef3c7' }}>
+                            <p className="font-semibold">💡 {targetNumber} = {decomposed.dm > 0 ? `${decomposed.dm} × 10 000` : ''} {decomposed.m > 0 ? `+ ${decomposed.m} × 1 000` : ''} {decomposed.c > 0 ? `+ ${decomposed.c} × 100` : ''} {decomposed.d > 0 ? `+ ${decomposed.d} × 10` : ''} {decomposed.u > 0 ? `+ ${decomposed.u}` : ''}</p>
+                        </div>
+                    )}
+
+                    {feedback && (
+                        <FeedbackMessage 
+                            isCorrect={feedback.correct}
+                            message={feedback.message}
+                            onClose={() => setFeedback(null)}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        // Activité Interactive: Pairs, Impairs, Premiers et Composés
+        const NumberClassifierActivity = () => {
+            const cfg = window.elementSdk?.config || config;
+            const [currentNumber, setCurrentNumber] = useState(0);
+            const [score, setScore] = useState(0);
+            const [feedback, setFeedback] = useState(null);
+            const [selectedAnswers, setSelectedAnswers] = useState(new Set());
+            const [count, setCount] = useState(0);
+            const [confetti, setConfetti] = useState([]);
+            const [answered, setAnswered] = useState(false);
+
+            const getPrimeFactors = (n) => {
+                if (n <= 1) return [];
+                const factors = [];
+                for (let i = 2; i <= n; i++) {
+                    if (n % i === 0) {
+                        factors.push(i);
+                        n = n / i;
+                        i--;
+                    }
+                }
+                return factors;
+            };
+
+            const isPrime = (n) => {
+                if (n <= 1) return false;
+                if (n <= 3) return true;
+                if (n % 2 === 0 || n % 3 === 0) return false;
+                for (let i = 5; i * i <= n; i += 6) {
+                    if (n % i === 0 || n % (i + 2) === 0) return false;
+                }
+                return true;
+            };
+
+            const isPair = (n) => n % 2 === 0;
+
+            const generateNumber = useCallback(() => {
+                const newNum = randomInt(2, 50);
+                setCurrentNumber(newNum);
+                setSelectedAnswers(new Set());
+                setAnswered(false);
+                setCount(c => c + 1);
+            }, []);
+
+            useEffect(() => { generateNumber(); }, [generateNumber]);
+
+            const getCorrectAnswers = (num) => {
+                const correct = new Set();
+                if (isPair(num)) correct.add('pair');
+                else correct.add('impair');
+                
+                if (isPrime(num)) correct.add('premier');
+                else correct.add('compose');
+                
+                return correct;
+            };
+
+            const toggleAnswer = (classification) => {
+                if (answered) return;
+                
+                const newSelected = new Set(selectedAnswers);
+                if (newSelected.has(classification)) {
+                    newSelected.delete(classification);
+                } else {
+                    newSelected.delete(classification);
+                    newSelected.add(classification);
+                }
+                
+                setSelectedAnswers(newSelected);
+            };
+
+            const checkClassification = () => {
+                const correctAnswers = getCorrectAnswers(currentNumber);
+                const isCorrect = selectedAnswers.size === correctAnswers.size && 
+                                 Array.from(selectedAnswers).every(a => correctAnswers.has(a));
+
+                setAnswered(true);
+
+                if (isCorrect) {
+                    setScore(s => s + 1);
+                    setFeedback({ correct: true, message: cfg.encouragement_correct || defaultConfig.encouragement_correct });
+                    
+                    // Créer des confettis
+                    const newConfetti = Array(8).fill(0).map(() => ({
+                        id: Math.random(),
+                        x: Math.random() * 100,
+                        y: Math.random() * 100
+                    }));
+                    setConfetti(newConfetti);
+                } else {
+                    setFeedback({ correct: false, message: cfg.encouragement_incorrect || defaultConfig.encouragement_incorrect });
+                }
+
+                setTimeout(() => {
+                    if (count < 20) {
+                        generateNumber();
+                    }
+                }, 2500);
+            };
+
+            const classifications = [
+                { id: 'pair', label: 'PAIR', emoji: '🎁', color: '#bbf7d0', desc: 'Se divise en 2 groupes égaux' },
+                { id: 'impair', label: 'IMPAIR', emoji: '🎭', color: '#fecaca', desc: 'Il en reste toujours 1' },
+                { id: 'premier', label: 'PREMIER', emoji: '⭐', color: '#ddd6fe', desc: 'Divisible par 1 et lui-même' },
+                { id: 'compose', label: 'COMPOSÉ', emoji: '🔨', color: '#a5f3fc', desc: 'Divisible par d\'autres nombres' }
+            ];
+
+            if (count > 20) {
+                return (
+                    <div className="p-8 rounded-3xl shadow-xl text-center bounce-in" style={{ background: 'var(--surface-color)' }}>
+                        <div className="text-8xl mb-6">🏆</div>
+                        <h3 className="text-4xl font-bold mb-4" style={{ color: 'var(--primary-color)' }}>Bravo!</h3>
+                        <p className="text-2xl mb-6">Tu as classé <span className="font-bold" style={{ color: '#22c55e' }}>{score}/20</span> nombres correctement!</p>
+                        <div className="w-full h-8 rounded-full overflow-hidden mb-6" style={{ background: '#e5e7eb' }}>
+                            <div 
+                                className="h-full rounded-full transition-all duration-1000"
+                                style={{ 
+                                    width: `${(score / 20) * 100}%`,
+                                    background: score >= 18 ? '#22c55e' : score >= 14 ? '#eab308' : '#ef4444'
+                                }}
+                            />
+                        </div>
+                        <button 
+                            onClick={() => { setCount(0); setScore(0); generateNumber(); }}
+                            className="btn-touch px-10 py-5 rounded-2xl font-bold text-2xl text-white shadow-lg"
+                            style={{ background: 'var(--primary-color)' }}
+                        >
+                            🔄 Recommencer
+                        </button>
+                    </div>
+                );
+            }
+
+            const correctAnswers = getCorrectAnswers(currentNumber);
+
+            return (
+                <div className="space-y-6">
+                    {confetti.map(c => (
+                        <StarConfetti key={c.id} x={`${c.x}%`} y={`${c.y}%`} />
+                    ))}
+
+                    <div className="flex items-center justify-between mb-4">
+                        <span className="text-xl font-bold" style={{ color: 'var(--primary-color)' }}>Nombre {count}/20</span>
+                        <span className="text-xl font-bold">Score: {score} ⭐</span>
+                    </div>
+                    
+                    <ProgressBar current={count} total={20} />
+
+                    <div className="p-8 rounded-3xl shadow-xl text-center" style={{ background: 'var(--surface-color)' }}>
+                        <p className="text-lg mb-6 opacity-70">Classe ce nombre:</p>
+                        <div className="text-8xl font-bold" style={{ color: 'var(--primary-color)' }}>
+                            {currentNumber}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {classifications.map(c => {
+                            const isSelected = selectedAnswers.has(c.id);
+                            return (
+                                <button
+                                    key={c.id}
+                                    onClick={() => toggleAnswer(c.id)}
+                                    disabled={answered}
+                                    className={`btn-touch p-6 rounded-2xl font-bold text-center transition-all shadow-lg border-4 ${
+                                        answered ? 'opacity-70' : 'hover:scale-105'
+                                    } ${
+                                        isSelected && !answered ? 'ring-4' : ''
+                                    }`}
+                                    style={{ 
+                                        background: c.color,
+                                        borderColor: isSelected && !answered ? 'var(--primary-color)' : 'transparent',
+                                        boxShadow: isSelected && !answered ? `0 0 20px var(--primary-color)` : ''
+                                    }}
+                                >
+                                    <div className="text-4xl mb-2">{c.emoji}</div>
+                                    <p className="font-bold text-lg">{c.label}</p>
+                                    <p className="text-xs opacity-70 mt-1">{c.desc}</p>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {!answered && (
+                        <div className="flex justify-center">
+                            <button 
+                                onClick={checkClassification}
+                                disabled={selectedAnswers.size === 0}
+                                className="btn-touch px-10 py-5 rounded-2xl font-bold text-xl text-white shadow-lg disabled:opacity-50"
+                                style={{ background: 'var(--primary-color)' }}
+                            >
+                                ✓ Valider ma réponse
+                            </button>
+                        </div>
+                    )}
+
+                    {answered && (
+                        <div className="p-6 rounded-2xl text-center" style={{ background: '#fef3c7' }}>
+                            <p className="text-lg font-semibold mb-3">📊 Ce nombre est:</p>
+                            <div className="flex flex-wrap justify-center gap-3">
+                                <span className={`px-4 py-2 rounded-full font-bold ${isPair(currentNumber) ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                    {isPair(currentNumber) ? '✓ PAIR' : '✗ IMPAIR'}
+                                </span>
+                                <span className={`px-4 py-2 rounded-full font-bold ${isPrime(currentNumber) ? 'bg-purple-100 text-purple-700' : 'bg-cyan-100 text-cyan-700'}`}>
+                                    {isPrime(currentNumber) ? '⭐ PREMIER' : '🔨 COMPOSÉ'}
+                                </span>
+                            </div>
+                            {isPrime(currentNumber) && (
+                                <p className="text-sm opacity-70 mt-3">Facteurs: 1 × {currentNumber}</p>
+                            )}
+                            {!isPrime(currentNumber) && currentNumber > 1 && (
+                                <p className="text-sm opacity-70 mt-3">Facteurs: {getPrimeFactors(currentNumber).join(' × ')}</p>
+                            )}
+                        </div>
+                    )}
+
+                    {feedback && (
+                        <FeedbackMessage 
+                            isCorrect={feedback.correct}
+                            message={feedback.message}
+                            onClose={() => setFeedback(null)}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        // Typo fix helper
+        const isPaire = (n) => n % 2 === 0;
+
+        // Quiz Challenge
+        const ChallengeSection = () => {
+            const cfg = window.elementSdk?.config || config;
+            const [questions, setQuestions] = useState([]);
+            const [currentQ, setCurrentQ] = useState(0);
+            const [score, setScore] = useState(0);
+            const [answered, setAnswered] = useState(false);
+            const [selectedAnswer, setSelectedAnswer] = useState(null);
+            const [gameOver, setGameOver] = useState(false);
+            const [feedback, setFeedback] = useState(null);
+
+            const generateQuestions = useCallback(() => {
+                const newQuestions = [];
+                
+                // Type 1: Lire un nombre
+                for (let i = 0; i < 4; i++) {
+                    const num = randomInt(1000, 99999);
+                    const correctWord = numberToWords(num);
+                    const wrongAnswers = [
+                        numberToWords(num + randomInt(1, 100)),
+                        numberToWords(num - randomInt(1, 100)),
+                        numberToWords(Math.floor(num / 10) * 10 + randomInt(0, 9))
+                    ].filter(w => w !== correctWord);
+                    
+                    newQuestions.push({
+                        type: 'read',
+                        question: `Comment lit-on le nombre ${formatNumber(num)}?`,
+                        options: shuffleArray([correctWord, ...wrongAnswers.slice(0, 3)]),
+                        correct: correctWord,
+                        emoji: '📖'
+                    });
+                }
+
+                // Type 2: Écrire un nombre
+                for (let i = 0; i < 3; i++) {
+                    const num = randomInt(1000, 50000);
+                    const word = numberToWords(num);
+                    const wrongAnswers = [num + 10, num - 10, num + 100].map(formatNumber);
+                    
+                    newQuestions.push({
+                        type: 'write',
+                        question: `Quel nombre correspond à "${word}"?`,
+                        options: shuffleArray([formatNumber(num), ...wrongAnswers]),
+                        correct: formatNumber(num),
+                        emoji: '✏️'
+                    });
+                }
+
+                // Type 3: Comparer
+                for (let i = 0; i < 3; i++) {
+                    const num1 = randomInt(10000, 90000);
+                    const num2 = randomInt(10000, 90000);
+                    const correct = num1 > num2 ? '>' : num1 < num2 ? '<' : '=';
+                    
+                    newQuestions.push({
+                        type: 'compare',
+                        question: `${formatNumber(num1)} ? ${formatNumber(num2)}`,
+                        options: ['<', '>', '='],
+                        correct: correct,
+                        emoji: '⚖️'
+                    });
+                }
+
+                // Type 4: Valeur de position
+                for (let i = 0; i < 3; i++) {
+                    const num = randomInt(10000, 99999);
+                    const positions = ['dizaines de mille', 'milliers', 'centaines', 'dizaines', 'unités'];
+                    const posIndex = randomInt(0, 4);
+                    const digits = num.toString().padStart(5, '0').split('').map(Number);
+                    const correct = digits[posIndex].toString();
+                    
+                    newQuestions.push({
+                        type: 'position',
+                        question: `Dans ${formatNumber(num)}, quel est le chiffre à la position des ${positions[posIndex]}?`,
+                        options: shuffleArray([correct, ...digits.filter(d => d.toString() !== correct).slice(0, 3).map(String)]),
+                        correct: correct,
+                        emoji: '🎯'
+                    });
+                }
+
+                // Type 5: Pair/Impair
+                for (let i = 0; i < 3; i++) {
+                    const num = randomInt(1000, 99999);
+                    const isPair = num % 2 === 0;
+                    
+                    newQuestions.push({
+                        type: 'parity',
+                        question: `Le nombre ${formatNumber(num)} est-il pair ou impair?`,
+                        options: ['Pair', 'Impair'],
+                        correct: isPair ? 'Pair' : 'Impair',
+                        emoji: '🔢'
+                    });
+                }
+
+                // Type 6: Décomposition
+                for (let i = 0; i < 2; i++) {
+                    const num = randomInt(1000, 50000);
+                    const dm = Math.floor(num / 10000);
+                    const m = Math.floor((num % 10000) / 1000);
+                    const c = Math.floor((num % 1000) / 100);
+                    const d = Math.floor((num % 100) / 10);
+                    const u = num % 10;
+                    
+                    const correctDecomp = `${dm > 0 ? dm + ' DM + ' : ''}${m} M + ${c} C + ${d} D + ${u} U`;
+                    const wrongDecomps = [
+                        `${dm + 1} DM + ${m} M + ${c} C + ${d} D + ${u} U`,
+                        `${dm} DM + ${m + 1} M + ${c} C + ${d} D + ${u} U`,
+                        `${dm} DM + ${m} M + ${c + 1} C + ${d} D + ${u} U`
+                    ];
+                    
+                    newQuestions.push({
+                        type: 'decompose',
+                        question: `Quelle est la décomposition de ${formatNumber(num)}?`,
+                        options: shuffleArray([correctDecomp, ...wrongDecomps]),
+                        correct: correctDecomp,
+                        emoji: '🧩'
+                    });
+                }
+
+                // Type 7: Arrondir
+                for (let i = 0; i < 2; i++) {
+                    const num = randomInt(1000, 50000);
+                    const rounded = Math.round(num / 1000) * 1000;
+                    const wrongRounded = [rounded + 1000, rounded - 1000, rounded + 500].map(formatNumber);
+                    
+                    newQuestions.push({
+                        type: 'round',
+                        question: `Arrondis ${formatNumber(num)} au millier près:`,
+                        options: shuffleArray([formatNumber(rounded), ...wrongRounded]),
+                        correct: formatNumber(rounded),
+                        emoji: '🎯'
+                    });
+                }
+
+                setQuestions(shuffleArray(newQuestions).slice(0, 20));
+                setCurrentQ(0);
+                setScore(0);
+                setAnswered(false);
+                setGameOver(false);
+            }, []);
+
+            useEffect(() => { generateQuestions(); }, [generateQuestions]);
+
+            const shuffleArray = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+            const handleAnswer = (answer) => {
+                if (answered) return;
+                setAnswered(true);
+                setSelectedAnswer(answer);
+                
+                const isCorrect = answer === questions[currentQ].correct;
+                if (isCorrect) {
+                    setScore(s => s + 1);
+                    setFeedback({ correct: true, message: cfg.encouragement_correct || defaultConfig.encouragement_correct });
+                } else {
+                    setFeedback({ correct: false, message: `${cfg.encouragement_incorrect || defaultConfig.encouragement_incorrect} La bonne réponse était: ${questions[currentQ].correct}` });
+                }
+            };
+
+            const nextQuestion = () => {
+                if (currentQ < questions.length - 1) {
+                    setCurrentQ(q => q + 1);
+                    setAnswered(false);
+                    setSelectedAnswer(null);
+                } else {
+                    setGameOver(true);
+                }
+            };
+
+            if (questions.length === 0) return <div className="text-center p-8">Chargement...</div>;
+
+            if (gameOver) {
+                const percentage = Math.round((score / questions.length) * 100);
+                const getEmoji = () => {
+                    if (percentage >= 90) return '🏆';
+                    if (percentage >= 70) return '🌟';
+                    if (percentage >= 50) return '👍';
+                    return '💪';
+                };
+                
+                return (
+                    <div className="p-8 rounded-3xl shadow-xl text-center bounce-in" style={{ background: 'var(--surface-color)' }}>
+                        <div className="text-8xl mb-6">{getEmoji()}</div>
+                        <h3 className="text-4xl font-bold mb-4" style={{ color: 'var(--primary-color)' }}>Défi terminé!</h3>
+                        <p className="text-2xl mb-6">Tu as obtenu <span className="font-bold" style={{ color: percentage >= 50 ? '#22c55e' : '#ef4444' }}>{score}/{questions.length}</span> ({percentage}%)</p>
+                        <div className="w-full h-8 rounded-full overflow-hidden mb-6" style={{ background: '#e5e7eb' }}>
+                            <div 
+                                className="h-full rounded-full transition-all duration-1000"
+                                style={{ 
+                                    width: `${percentage}%`,
+                                    background: percentage >= 70 ? '#22c55e' : percentage >= 50 ? '#eab308' : '#ef4444'
+                                }}
+                            />
+                        </div>
+                        <button 
+                            onClick={generateQuestions}
+                            className="btn-touch px-10 py-5 rounded-2xl font-bold text-2xl text-white shadow-lg"
+                            style={{ background: 'var(--primary-color)' }}
+                        >
+                            🔄 Recommencer
+                        </button>
+                    </div>
+                );
+            }
+
+            const q = questions[currentQ];
+
+            return (
+                <div className="space-y-6">
+                    <div className="flex items-center justify-between mb-4">
+                        <span className="text-xl font-bold" style={{ color: 'var(--primary-color)' }}>Question {currentQ + 1}/{questions.length}</span>
+                        <span className="text-xl font-bold">Score: {score} ⭐</span>
+                    </div>
+                    
+                    <ProgressBar current={currentQ + 1} total={questions.length} />
+
+                    <div className="p-8 rounded-3xl shadow-xl" style={{ background: 'var(--surface-color)' }}>
+                        <div className="text-center mb-6">
+                            <span className="text-5xl">{q.emoji}</span>
+                            <h3 className="text-2xl md:text-3xl font-bold mt-4" style={{ color: 'var(--text-color)' }}>{q.question}</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {q.options.map((option, i) => {
+                                let bgColor = 'var(--surface-color)';
+                                let borderColor = '#d1d5db';
+                                
+                                if (answered) {
+                                    if (option === q.correct) {
+                                        bgColor = '#bbf7d0';
+                                        borderColor = '#22c55e';
+                                    } else if (option === selectedAnswer) {
+                                        bgColor = '#fecaca';
+                                        borderColor = '#ef4444';
+                                    }
+                                }
+
+                                return (
+                                    <button
+                                        key={i}
+                                        onClick={() => handleAnswer(option)}
+                                        disabled={answered}
+                                        className={`btn-touch p-6 rounded-2xl text-xl font-semibold border-4 transition-all ${answered && option === q.correct ? 'pulse-success' : ''} ${answered && option === selectedAnswer && option !== q.correct ? 'shake' : ''}`}
+                                        style={{ 
+                                            background: bgColor,
+                                            borderColor: borderColor,
+                                            color: 'var(--text-color)'
+                                        }}
+                                    >
+                                        {option}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {answered && (
+                        <div className="flex justify-center">
+                            <button 
+                                onClick={nextQuestion}
+                                className="btn-touch px-10 py-5 rounded-2xl font-bold text-xl text-white shadow-lg"
+                                style={{ background: 'var(--secondary-color)' }}
+                            >
+                                {currentQ < questions.length - 1 ? 'Question suivante →' : 'Voir les résultats 🏆'}
+                            </button>
+                        </div>
+                    )}
+
+                    {feedback && (
+                        <FeedbackMessage 
+                            isCorrect={feedback.correct}
+                            message={feedback.message}
+                            onClose={() => setFeedback(null)}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        // Application principale
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('decouverte');
+            const [, forceUpdate] = useState({});
+            const cfg = window.elementSdk?.config || config;
+
+            useEffect(() => {
+                window.rerenderApp = () => forceUpdate({});
+            }, []);
+
+            const tabs = [
+                { id: 'decouverte', label: 'Activité découverte', emoji: '🔍' },
+                { id: 'defis', label: 'Défis', emoji: '🏆' }
+            ];
+
+            const baseSize = cfg.font_size || defaultConfig.font_size;
+            const fontFamily = `'${cfg.font_family || defaultConfig.font_family}', 'Nunito', sans-serif`;
+
+            return (
+                <div className="app-wrapper" style={{ fontFamily, background: cfg.bg_color || defaultConfig.bg_color }}>
+                    <div className="max-w-6xl mx-auto p-4 md:p-8">
+                        {/* Header */}
+                        <header className="text-center mb-8">
+                            <h1 
+                                className="font-bold mb-2"
+                                style={{ 
+                                    fontSize: `${baseSize * 2.5}px`,
+                                    color: cfg.primary_color || defaultConfig.primary_color
+                                }}
+                            >
+                                {cfg.main_title || defaultConfig.main_title}
+                            </h1>
+                            <p 
+                                className="font-semibold"
+                                style={{ 
+                                    fontSize: `${baseSize * 1.5}px`,
+                                    color: cfg.secondary_color || defaultConfig.secondary_color
+                                }}
+                            >
+                                {cfg.subtitle || defaultConfig.subtitle}
+                            </p>
+                            <p 
+                                className="mt-2 opacity-70"
+                                style={{ 
+                                    fontSize: `${baseSize}px`,
+                                    color: cfg.text_color || defaultConfig.text_color
+                                }}
+                            >
+                                2e Cycle (3e et 4e année) 📚
+                            </p>
+                        </header>
+
+                        {/* Onglets */}
+                        <nav className="flex justify-center gap-4 mb-8 flex-wrap">
+                            {tabs.map(tab => (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`btn-touch tab-btn px-8 py-4 rounded-2xl font-bold text-lg shadow-lg transition-all ${activeTab === tab.id ? 'active text-white' : ''}`}
+                                    style={{ 
+                                        background: activeTab === tab.id 
+                                            ? (cfg.primary_color || defaultConfig.primary_color)
+                                            : (cfg.surface_color || defaultConfig.surface_color),
+                                        color: activeTab === tab.id 
+                                            ? '#ffffff'
+                                            : (cfg.text_color || defaultConfig.text_color),
+                                        fontSize: `${baseSize}px`
+                                    }}
+                                >
+                                    <span className="mr-2">{tab.emoji}</span>
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </nav>
+
+                        {/* Contenu */}
+                        <main>
+                            {activeTab === 'decouverte' && (
+                                <div className="space-y-8">
+                                    <TheorySection />
+                                    <div className="border-t-4 border-dashed pt-8" style={{ borderColor: cfg.primary_color || defaultConfig.primary_color }}>
+                                        <h2 
+                                            className="text-3xl font-bold text-center mb-6"
+                                            style={{ color: cfg.primary_color || defaultConfig.primary_color }}
+                                        >
+                                            🧱 Manipulation Interactive
+                                        </h2>
+                                        <DragDropActivity />
+                                    </div>
+                                    <div className="border-t-4 border-dashed pt-8" style={{ borderColor: cfg.secondary_color || defaultConfig.secondary_color }}>
+                                        <h2 
+                                            className="text-3xl font-bold text-center mb-6"
+                                            style={{ color: cfg.secondary_color || defaultConfig.secondary_color }}
+                                        >
+                                            🎯 Classe les nombres!
+                                        </h2>
+                                        <NumberClassifierActivity />
+                                    </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'defis' && <ChallengeSection />}
+                        </main>
+
+                        {/* Footer */}
+                        <footer 
+                            className="text-center mt-12 py-6 opacity-70"
+                            style={{ 
+                                fontSize: `${baseSize * 0.85}px`,
+                                color: cfg.text_color || defaultConfig.text_color
+                            }}
+                        >
+                            <p>🍁 Leçon de mathématiques - Programme québécois (PFEQ)</p>
+                        </footer>
+                    </div>
+                </div>
+            );
+        };
+
+        // Rendu
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
